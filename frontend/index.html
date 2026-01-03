@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>File Renamer - Modern Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { scrollbar-width: thin; scrollbar-color: #6366f1 #1f2937; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #818cf8; }
+        body { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
+        .shimmer { animation: shimmer 2s infinite; }
+        @keyframes shimmer { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+        @media (max-width: 768px) {
+            aside.sidebar-closed { transform: translateX(-100%); }
+            aside { transition: transform 0.3s ease-in-out; }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-gray-100">
+    <div class="flex h-screen bg-gray-900 flex-col md:flex-row">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="w-full md:w-64 bg-gradient-to-b from-slate-800 to-slate-900 border-b md:border-b-0 md:border-r border-indigo-500/20 flex flex-col h-auto md:h-screen md:sticky md:top-0 absolute md:relative w-full md:w-64 top-0 left-0 z-40 transform md:transform-none transition-transform duration-300">
+            <!-- Logo -->
+            <div class="p-4 md:p-6 border-b border-indigo-500/20 flex items-center justify-between">
+                <div class="flex items-center gap-2 md:gap-3">
+                    <div class="w-8 md:w-10 h-8 md:h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg">
+                        <i class="fas fa-file-invoice text-white text-sm md:text-lg"></i>
+                    </div>
+                    <span class="text-lg md:text-xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">FileRenamer</span>
+                </div>
+                <button id="closeSidebar" class="md:hidden flex items-center justify-center w-8 h-8 rounded-lg hover:bg-slate-700 transition-colors text-gray-400">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="flex-1 p-3 md:p-4 space-y-1 md:space-y-2">
+                <a href="#" class="nav-item active flex items-center gap-2 md:gap-3 px-3 md:px-4 py-2 md:py-3 rounded-lg transition-all duration-200 bg-indigo-500/20 border-l-2 border-indigo-500 text-indigo-300 text-sm md:text-base" data-view="browser">
+                    <i class="fas fa-folder-open text-indigo-400 text-base md:text-lg flex-shrink-0"></i>
+                    <span class="font-medium hidden sm:inline">File Browser</span>
+                </a>
+                <a href="#" class="nav-item flex items-center gap-2 md:gap-3 px-3 md:px-4 py-2 md:py-3 rounded-lg transition-all duration-200 hover:bg-slate-700/50 text-gray-400 hover:text-gray-200 text-sm md:text-base" data-view="batch">
+                    <i class="fas fa-clone text-slate-400 text-base md:text-lg flex-shrink-0"></i>
+                    <span class="font-medium hidden sm:inline">Batch Rename</span>
+                </a>
+                <a href="#" class="nav-item flex items-center gap-2 md:gap-3 px-3 md:px-4 py-2 md:py-3 rounded-lg transition-all duration-200 hover:bg-slate-700/50 text-gray-400 hover:text-gray-200 text-sm md:text-base" data-view="recent">
+                    <i class="fas fa-history text-slate-400 text-base md:text-lg flex-shrink-0"></i>
+                    <span class="font-medium hidden sm:inline">Recent Files</span>
+                </a>
+            </nav>
+
+            <!-- Quick Access -->
+            <div class="p-3 md:p-4 border-t border-indigo-500/20">
+                <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 md:mb-3 ml-3 md:ml-4">Quick Access</h4>
+                <div id="drives-list" class="space-y-0.5 md:space-y-1 max-h-32 md:max-h-none overflow-y-auto md:overflow-y-visible"></div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col overflow-hidden w-full">
+            <!-- Header -->
+            <header class="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-800 border-b border-indigo-500/10 backdrop-blur-xl px-3 md:px-6 py-3 md:py-4">
+                <div class="flex items-center justify-between gap-3 md:gap-6">
+                    <!-- Left Side -->
+                    <div class="flex items-center gap-2 md:gap-4 flex-1 min-w-0">
+                        <button id="menuToggle" class="md:hidden flex items-center justify-center w-9 h-9 rounded-lg hover:bg-slate-700 transition-colors text-gray-400 hover:text-gray-200 flex-shrink-0">
+                            <i class="fas fa-bars text-lg"></i>
+                        </button>
+                        <button id="homeBtn" class="flex items-center justify-center w-8 md:w-10 h-8 md:h-10 rounded-lg hover:bg-slate-700 transition-colors text-indigo-400 hover:text-indigo-300 flex-shrink-0">
+                            <i class="fas fa-home text-base md:text-lg"></i>
+                        </button>
+                        <div id="breadcrumb" class="flex items-center gap-1 md:gap-2 text-xs md:text-sm text-gray-400 overflow-x-auto pb-1"></div>
+                    </div>
+
+                    <!-- Right Side -->
+                    <div class="flex items-center gap-2 md:gap-4 flex-shrink-0">
+                        <div class="relative hidden sm:flex items-center">
+                            <i class="fas fa-search absolute left-3 text-gray-500 text-sm"></i>
+                            <input type="text" id="searchInput" placeholder="Search..." class="w-40 md:w-64 pl-9 pr-3 py-2 bg-slate-700/50 border border-indigo-500/30 rounded-lg text-xs md:text-sm text-gray-200 placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all">
+                        </div>
+                        <button id="infoBtn" title="About" class="flex items-center justify-center w-8 md:w-10 h-8 md:h-10 rounded-lg hover:bg-slate-700 transition-colors text-gray-400 hover:text-gray-200 flex-shrink-0">
+                            <i class="fas fa-circle-info text-base md:text-lg"></i>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Views Container -->
+            <div class="flex-1 overflow-hidden w-full">
+                <!-- File Browser View -->
+                <div class="view active h-full overflow-y-auto" id="browser-view">
+                    <div class="p-3 md:p-6">
+                        <!-- View Header -->
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 md:gap-6 mb-4 md:mb-6">
+                            <h2 class="text-xl md:text-2xl font-bold text-white">File Browser</h2>
+                            <div class="flex items-center gap-2">
+                                <button id="batchSelectBtn" class="flex items-center gap-2 px-3 md:px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white text-xs md:text-sm rounded-lg font-medium transition-all duration-200 shadow-lg hover:shadow-indigo-500/50 whitespace-nowrap" title="Add selected to batch">
+                                    <i class="fas fa-list text-base md:text-lg"></i>
+                                    <span class="hidden sm:inline">Add to Batch</span>
+                                </button>
+                                <button id="refreshBtn" class="flex items-center justify-center w-9 md:w-10 h-9 md:h-10 rounded-lg hover:bg-slate-700 transition-colors text-gray-400 hover:text-gray-200" title="Refresh">
+                                    <i class="fas fa-rotate-right text-base md:text-lg"></i>
+                                </button>
+                                <button id="viewToggle" class="flex items-center justify-center w-9 md:w-10 h-9 md:h-10 rounded-lg hover:bg-slate-700 transition-colors text-gray-400 hover:text-gray-200" title="Toggle View">
+                                    <i class="fas fa-grip text-base md:text-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Files Grid -->
+                        <div id="filesList" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 md:gap-4">
+                            <div class="col-span-full flex flex-col items-center justify-center py-8 md:py-12">
+                                <div class="w-10 md:w-12 h-10 md:h-12 mb-3 md:mb-4">
+                                    <div class="w-full h-full border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+                                </div>
+                                <p class="text-gray-400 text-sm md:text-base">Loading files...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Batch Rename View -->
+                <div class="view h-full overflow-y-auto" id="batch-view">
+                    <div class="p-3 md:p-6">
+                        <!-- View Header -->
+                        <h2 class="text-xl md:text-2xl font-bold text-white mb-4 md:mb-6">Batch Rename</h2>
+
+                        <div class="space-y-4 md:space-y-6">
+                            <input type="file" id="fileInput" multiple style="display: none;" accept="*/*">
+                            
+                            <!-- Upload Area -->
+                            <div class="upload-area border-2 border-dashed border-indigo-500/50 rounded-xl p-6 md:p-12 text-center hover:border-indigo-400 hover:bg-indigo-500/5 transition-all duration-200 cursor-pointer" id="uploadArea">
+                                <div class="mb-3 md:mb-4">
+                                    <i class="fas fa-cloud-arrow-up text-4xl md:text-5xl text-indigo-400"></i>
+                                </div>
+                                <h3 class="text-base md:text-lg font-semibold text-white mb-1 md:mb-2">Batch Rename Files</h3>
+                                <p class="text-gray-400 text-xs md:text-sm mb-4 md:mb-6">Go to File Browser tab, select files, then click button below</p>
+                                <button type="button" id="selectFilesBtn" class="inline-flex items-center gap-2 px-4 md:px-6 py-2 md:py-3 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white text-sm md:text-base rounded-lg font-medium transition-all duration-200 shadow-lg hover:shadow-indigo-500/50">
+                                    <i class="fas fa-folder-open text-base md:text-lg"></i>
+                                    <span>Open File Browser</span>
+                                </button>
+                            </div>
+
+                            <!-- Batch List -->
+                            <div id="batchList" class="hidden bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl border border-indigo-500/20 p-4 md:p-6">
+                                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 md:gap-6 mb-4 md:mb-6">
+                                    <h3 class="text-base md:text-lg font-semibold text-white">Files to Rename</h3>
+                                    <button id="clearBatchBtn" class="px-3 md:px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 text-xs md:text-sm rounded-lg font-medium transition-colors whitespace-nowrap">Clear All</button>
+                                </div>
+                                <div id="batchItems" class="space-y-2 max-h-64 md:max-h-96 overflow-y-auto mb-4 md:mb-6"></div>
+                                <button id="applyBatchBtn" class="w-full flex items-center justify-center gap-2 px-4 md:px-6 py-2 md:py-3 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white text-sm md:text-base rounded-lg font-medium transition-all duration-200 shadow-lg hover:shadow-green-500/50">
+                                    <i class="fas fa-check text-base md:text-lg"></i>
+                                    <span>Apply Renames</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Files View -->
+                <div class="view h-full overflow-y-auto" id="recent-view">
+                    <div class="p-3 md:p-6">
+                        <h2 class="text-xl md:text-2xl font-bold text-white mb-4 md:mb-6">Recent Files</h2>
+                        <div id="recentList" class="space-y-2 md:space-y-3">
+                            <div class="flex flex-col items-center justify-center py-8 md:py-12">
+                                <i class="fas fa-inbox text-3xl md:text-4xl text-gray-500 mb-2 md:mb-3"></i>
+                                <p class="text-gray-400 text-sm md:text-base">No recent files yet</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Rename Modal -->
+    <div class="modal hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" id="renameModal">
+        <div class="modal-content bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl shadow-2xl max-w-md w-full border border-indigo-500/20 overflow-hidden">
+            <div class="modal-header bg-gradient-to-r from-indigo-500/20 to-purple-500/20 px-4 md:px-6 py-3 md:py-4 border-b border-indigo-500/20 flex items-center justify-between">
+                <h3 class="text-base md:text-lg font-semibold text-white">Rename File</h3>
+                <button class="modal-close text-2xl leading-none text-gray-400 hover:text-gray-200 transition-colors">&times;</button>
+            </div>
+            <div class="modal-body px-4 md:px-6 py-3 md:py-4">
+                <p id="oldFileName" class="text-gray-400 text-xs md:text-sm mb-3 md:mb-4 p-2 md:p-3 bg-slate-700/50 rounded-lg font-mono"></p>
+                <input type="text" id="newFileName" placeholder="New filename" class="w-full px-3 md:px-4 py-2 bg-slate-700/50 border border-indigo-500/30 rounded-lg text-gray-200 placeholder-gray-500 text-xs md:text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all mb-2">
+                <p class="text-xs text-gray-500">Keep the extension to avoid issues</p>
+            </div>
+            <div class="modal-footer px-4 md:px-6 py-3 md:py-4 bg-slate-900/50 border-t border-indigo-500/20 flex gap-2 md:gap-3">
+                <button id="cancelRenameBtn" class="flex-1 px-3 md:px-4 py-2 bg-slate-700 hover:bg-slate-600 text-gray-200 text-xs md:text-sm rounded-lg font-medium transition-colors">Cancel</button>
+                <button id="confirmRenameBtn" class="flex-1 px-3 md:px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white text-xs md:text-sm rounded-lg font-medium transition-colors">Rename</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Info Modal -->
+    <div class="modal hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" id="infoModal">
+        <div class="modal-content bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl shadow-2xl max-w-md w-full border border-indigo-500/20 overflow-hidden">
+            <div class="modal-header bg-gradient-to-r from-indigo-500/20 to-purple-500/20 px-4 md:px-6 py-3 md:py-4 border-b border-indigo-500/20 flex items-center justify-between">
+                <h3 class="text-base md:text-lg font-semibold text-white">File Information</h3>
+                <button class="modal-close text-2xl leading-none text-gray-400 hover:text-gray-200 transition-colors">&times;</button>
+            </div>
+            <div class="modal-body px-4 md:px-6 py-3 md:py-4">
+                <div id="fileInfoContent" class="text-gray-300 text-xs md:text-sm space-y-2 md:space-y-3"></div>
+            </div>
+            <div class="modal-footer px-4 md:px-6 py-3 md:py-4 bg-slate-900/50 border-t border-indigo-500/20">
+                <button class="w-full px-3 md:px-4 py-2 bg-slate-700 hover:bg-slate-600 text-gray-200 text-xs md:text-sm rounded-lg font-medium transition-colors modal-close">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden fixed bottom-4 md:bottom-6 right-4 md:right-6 max-w-xs md:max-w-sm p-3 md:p-4 rounded-lg shadow-2xl border z-[2000] flex items-center gap-2 md:gap-3 text-sm md:text-base"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
+    <!-- Sidebar -->
+    <aside class="w-64 bg-gradient-to-b from-slate-800 to-slate-900 border-r border-indigo-500/20 flex flex-col h-screen sticky top-0">
+        <!-- Logo -->
+        <div class="p-6 border-b border-indigo-500/20">
+            <div class="flex items-center gap-3 mb-8">
+                <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg">
+                    <i class="fas fa-file-invoice text-white text-lg"></i>
+                </div>
+                <span class="text-xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">FileRenamer</span>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 p-4 space-y-2">
+            <a href="#" class="nav-item active flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 bg-indigo-500/20 border-l-2 border-indigo-500 text-indigo-300" data-view="browser">
+                <i class="fas fa-folder-open text-indigo-400 text-lg"></i>
+                <span class="font-medium">File Browser</span>
+            </a>
+            <a href="#" class="nav-item flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 hover:bg-slate-700/50 text-gray-400 hover:text-gray-200" data-view="batch">
+                <i class="fas fa-clone text-slate-400 text-lg"></i>
+                <span class="font-medium">Batch Rename</span>
+            </a>
+            <a href="#" class="nav-item flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 hover:bg-slate-700/50 text-gray-400 hover:text-gray-200" data-view="recent">
+                <i class="fas fa-history text-slate-400 text-lg"></i>
+                <span class="font-medium">Recent Files</span>
+            </a>
+        </nav>
+
+        <!-- Quick Access -->
+        <div class="p-4 border-t border-indigo-500/20">
+            <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3 ml-4">Quick Access</h4>
+            <div id="drives-list" class="space-y-1"></div>
+        </div>
+    </aside>
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col overflow-hidden">
+            <!-- Header -->
+            <header class="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-800 border-b border-indigo-500/10 backdrop-blur-xl px-6 py-4">
+                <div class="flex items-center justify-between gap-6">
+                    <!-- Left Side -->
+                    <div class="flex items-center gap-4 flex-1 min-w-0">
+                        <button id="menuToggle" class="hidden lg:flex items-center justify-center w-10 h-10 rounded-lg hover:bg-slate-700 transition-colors text-gray-400 hover:text-gray-200">
+                            <i class="fas fa-bars text-lg"></i>
+                        </button>
+                        <button id="homeBtn" class="flex items-center justify-center w-10 h-10 rounded-lg hover:bg-slate-700 transition-colors text-indigo-400 hover:text-indigo-300">
+                            <i class="fas fa-home text-lg"></i>
+                        </button>
+                        <div id="breadcrumb" class="flex items-center gap-2 text-sm text-gray-400 overflow-x-auto pb-1"></div>
+                    </div>
+
+                    <!-- Right Side -->
+                    <div class="flex items-center gap-4">
+                        <div class="relative hidden sm:flex items-center">
+                            <i class="fas fa-search absolute left-3 text-gray-500 text-sm"></i>
+                            <input type="text" id="searchInput" placeholder="Search files..." class="w-64 pl-10 pr-4 py-2 bg-slate-700/50 border border-indigo-500/30 rounded-lg text-sm text-gray-200 placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all">
+                        </div>
+                        <button id="infoBtn" title="About" class="flex items-center justify-center w-10 h-10 rounded-lg hover:bg-slate-700 transition-colors text-gray-400 hover:text-gray-200">
+                            <i class="fas fa-circle-info text-lg"></i>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Views Container -->
+            <div class="flex-1 overflow-hidden">
+                <!-- File Browser View -->
+                <div class="view active h-full overflow-y-auto" id="browser-view">
+                    <div class="p-6">
+                        <!-- View Header -->
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="text-2xl font-bold text-white">File Browser</h2>
+                            <div class="flex items-center gap-3">
+                                <button id="batchSelectBtn" class="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg font-medium transition-all duration-200 shadow-lg hover:shadow-indigo-500/50" title="Add selected to batch">
+                                    <i class="fas fa-list text-lg"></i>
+                                    Add to Batch
+                                </button>
+                                <button id="refreshBtn" class="flex items-center justify-center w-10 h-10 rounded-lg hover:bg-slate-700 transition-colors text-gray-400 hover:text-gray-200" title="Refresh">
+                                    <i class="fas fa-rotate-right text-lg"></i>
+                                </button>
+                                <button id="viewToggle" class="flex items-center justify-center w-10 h-10 rounded-lg hover:bg-slate-700 transition-colors text-gray-400 hover:text-gray-200" title="Toggle View">
+                                    <i class="fas fa-grip text-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Files Grid -->
+                        <div id="filesList" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                            <div class="col-span-full flex flex-col items-center justify-center py-12">
+                                <div class="w-12 h-12 mb-4">
+                                    <div class="w-full h-full border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+                                </div>
+                                <p class="text-gray-400">Loading files...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Batch Rename View -->
+                <div class="view h-full overflow-y-auto" id="batch-view">
+                    <div class="p-6">
+                        <!-- View Header -->
+                        <h2 class="text-2xl font-bold text-white mb-6">Batch Rename</h2>
+
+                        <div class="space-y-6">
+                            <input type="file" id="fileInput" multiple style="display: none;" accept="*/*">
+                            
+                            <!-- Upload Area -->
+                            <div class="upload-area border-2 border-dashed border-indigo-500/50 rounded-xl p-12 text-center hover:border-indigo-400 hover:bg-indigo-500/5 transition-all duration-200 cursor-pointer" id="uploadArea">
+                                <div class="mb-4">
+                                    <i class="fas fa-cloud-arrow-up text-5xl text-indigo-400"></i>
+                                </div>
+                                <h3 class="text-lg font-semibold text-white mb-2">Batch Rename Files</h3>
+                                <p class="text-gray-400 mb-6">Go to File Browser tab, select files, then click button below</p>
+                                <button type="button" id="selectFilesBtn" class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white rounded-lg font-medium transition-all duration-200 shadow-lg hover:shadow-indigo-500/50">
+                                    <i class="fas fa-folder-open text-lg"></i>
+                                    Open File Browser
+                                </button>
+                            </div>
+
+                            <!-- Batch List -->
+                            <div id="batchList" class="hidden bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl border border-indigo-500/20 p-6">
+                                <div class="flex items-center justify-between mb-6">
+                                    <h3 class="text-lg font-semibold text-white">Files to Rename</h3>
+                                    <button id="clearBatchBtn" class="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg font-medium transition-colors">Clear All</button>
+                                </div>
+                                <div id="batchItems" class="space-y-2 max-h-96 overflow-y-auto mb-6"></div>
+                                <button id="applyBatchBtn" class="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white rounded-lg font-medium transition-all duration-200 shadow-lg hover:shadow-green-500/50">
+                                    <i class="fas fa-check text-lg"></i>
+                                    Apply Renames
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Files View -->
+                <div class="view h-full overflow-y-auto" id="recent-view">
+                    <div class="p-6">
+                        <h2 class="text-2xl font-bold text-white mb-6">Recent Files</h2>
+                        <div id="recentList" class="space-y-3">
+                            <div class="flex flex-col items-center justify-center py-12">
+                                <i class="fas fa-inbox text-4xl text-gray-500 mb-3"></i>
+                                <p class="text-gray-400">No recent files yet</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+    </main>
+    </div>
+
+    <!-- Rename Modal -->
+    <div class="modal hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center" id="renameModal">
+        <div class="modal-content bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl shadow-2xl max-w-md w-full mx-4 border border-indigo-500/20 overflow-hidden">
+            <div class="modal-header bg-gradient-to-r from-indigo-500/20 to-purple-500/20 px-6 py-4 border-b border-indigo-500/20 flex items-center justify-between">
+                <h3 class="text-lg font-semibold text-white">Rename File</h3>
+                <button class="modal-close text-2xl leading-none text-gray-400 hover:text-gray-200 transition-colors">&times;</button>
+            </div>
+            <div class="modal-body px-6 py-4">
+                <p id="oldFileName" class="text-gray-400 text-sm mb-4 p-3 bg-slate-700/50 rounded-lg font-mono"></p>
+                <input type="text" id="newFileName" placeholder="New filename" class="w-full px-4 py-2 bg-slate-700/50 border border-indigo-500/30 rounded-lg text-gray-200 placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all mb-2">
+                <p class="text-xs text-gray-500">Keep the extension to avoid issues</p>
+            </div>
+            <div class="modal-footer px-6 py-4 bg-slate-900/50 border-t border-indigo-500/20 flex gap-3">
+                <button id="cancelRenameBtn" class="flex-1 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-gray-200 rounded-lg font-medium transition-colors">Cancel</button>
+                <button id="confirmRenameBtn" class="flex-1 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg font-medium transition-colors">Rename</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Info Modal -->
+    <div class="modal hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center" id="infoModal">
+        <div class="modal-content bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl shadow-2xl max-w-md w-full mx-4 border border-indigo-500/20 overflow-hidden">
+            <div class="modal-header bg-gradient-to-r from-indigo-500/20 to-purple-500/20 px-6 py-4 border-b border-indigo-500/20 flex items-center justify-between">
+                <h3 class="text-lg font-semibold text-white">File Information</h3>
+                <button class="modal-close text-2xl leading-none text-gray-400 hover:text-gray-200 transition-colors">&times;</button>
+            </div>
+            <div class="modal-body px-6 py-4">
+                <div id="fileInfoContent" class="text-gray-300 text-sm space-y-3"></div>
+            </div>
+            <div class="modal-footer px-6 py-4 bg-slate-900/50 border-t border-indigo-500/20">
+                <button class="w-full px-4 py-2 bg-slate-700 hover:bg-slate-600 text-gray-200 rounded-lg font-medium transition-colors modal-close">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden fixed bottom-6 right-6 max-w-sm p-4 rounded-lg shadow-2xl border z-[2000] flex items-center gap-3 animate-slideInRight"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
